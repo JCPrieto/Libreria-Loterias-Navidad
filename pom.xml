@@ -33,7 +33,7 @@
 
     <groupId>io.github.jcprieto</groupId>
     <artifactId>loteria-navidad</artifactId>
-    <version>8.0.3</version>
+    <version>8.0.4</version>
     <packaging>jar</packaging>
     <build>
         <testSourceDirectory>src/test/java/</testSourceDirectory>
@@ -134,7 +134,7 @@
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp-jvm</artifactId>
-            <version>5.5.0</version>
+            <version>5.5.1</version>
         </dependency>
         <dependency>
             <groupId>junit</groupId>

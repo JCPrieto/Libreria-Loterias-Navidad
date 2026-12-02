@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0.4
+
+- Actualizado `okhttp-jvm` de `5.5.0` a `5.5.1` para bloquear certificados intermedios comprometidos de eMudhra.
+
 ## 8.0.3
 
 - Actualizacion de mantenimiento: `jackson-databind` de `2.22.2` a `2.22.4`, OpenFeign de `13.15` a `13.17`
