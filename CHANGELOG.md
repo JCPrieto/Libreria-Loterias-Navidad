@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.0.5
+
+- Actualizados OpenFeign a `13.18` y `jackson-databind` a `2.23.0`.
+- Actualizados MockWebServer a `5.5.1` para las pruebas y JaCoCo a `0.8.16` para la cobertura.
+
 ## 8.0.4
 
 - Actualizado `okhttp-jvm` de `5.5.0` a `5.5.1` para bloquear certificados intermedios comprometidos de eMudhra.
