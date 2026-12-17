@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0.7
+
+- Actualizado `jackson-databind` de `2.23.0` a `2.23.1`, que incluye correcciones de seguridad.
+
 ## 8.0.6
 
 - Actualizado OpenFeign a `13.19` en `feign-core`, `feign-jackson` y `feign-okhttp`.
