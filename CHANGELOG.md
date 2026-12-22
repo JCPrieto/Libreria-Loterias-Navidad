@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.0.8
+
+- Interpretado el mensaje de SELAE sin registros como una lista vacía en los resúmenes de Navidad y El Niño.
+- Añadida la consulta de premios en directo el 22 de diciembre si el buscador todavía no publica el sorteo.
+- Unificadas las fechas de consulta con la zona horaria de Madrid.
+
 ## 8.0.7
 
 - Actualizado `jackson-databind` de `2.23.0` a `2.23.1`, que incluye correcciones de seguridad.
