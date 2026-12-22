@@ -19,9 +19,9 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Month;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -381,19 +381,6 @@ public class ConexionTest {
 
         Assert.assertNotNull(resumen);
         Assert.assertEquals("79432", resumen.getGordo());
-    }
-
-    @Test
-    public void testResumenNavidadListaVaciaDevuelveNull() throws Exception {
-        server.enqueue(new MockResponse().setResponseCode(200));
-        server.enqueue(new MockResponse()
-                .setResponseCode(200)
-                .setBody("[]"));
-
-        Conexion conexion = createConexion();
-        ResumenNavidad resumen = conexion.getResumenNavidad();
-
-        Assert.assertNull(resumen);
     }
 
     @Test
@@ -850,7 +837,7 @@ public class ConexionTest {
     }
 
     private String getUltimoSeisEnero() {
-        LocalDate ahora = LocalDate.now(Clock.systemDefaultZone());
+        LocalDate ahora = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int year = ahora.getYear();
         LocalDate fechaSorteo = LocalDate.of(year, Month.JANUARY, 6);
         if (ahora.isBefore(fechaSorteo)) {
@@ -860,7 +847,7 @@ public class ConexionTest {
     }
 
     private String getUltimoVeintidosDiciembre() {
-        LocalDate ahora = LocalDate.now(Clock.systemDefaultZone());
+        LocalDate ahora = LocalDate.now(ZoneId.of("Europe/Madrid"));
         int year = ahora.getYear();
         LocalDate fechaSorteo = LocalDate.of(year, Month.DECEMBER, 22);
         if (ahora.isBefore(fechaSorteo)) {

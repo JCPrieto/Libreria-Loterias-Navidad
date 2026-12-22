@@ -1,5 +1,7 @@
 package io.github.jcprieto.lib.loteria.conexion;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.*;
 import feign.codec.Decoder;
@@ -28,9 +30,10 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,9 +47,11 @@ public class Conexion {
 
     private static final Logger LOG = LoggerFactory.getLogger(Conexion.class);
     private static final String BASE_URL_SORTEOS = "https://www.loteriasyapuestas.es";
+    private static final String BUSCADOR = "/servicios/buscadorSorteos";
     private static final int DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
     private static final int DEFAULT_READ_TIMEOUT_MS = 10_000;
     private static final Retryer DEFAULT_RETRYER = new DefaultRetryer(200, TimeUnit.SECONDS.toMillis(1), 2);
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
     private static final String LOTERIAS_USER_AGENT = "PostmanRuntime/7.51.0";
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -100,22 +105,11 @@ public class Conexion {
                 .target(LoteriaResultadosApi.class, BASE_URL_SORTEOS);
     }
 
-    private static String getUltimoVeintidosDiciembre() {
-        return getUltimaFecha(Month.DECEMBER, 22);
-    }
-
-    private static String getUltimoSeisEnero() {
-        return getUltimaFecha(Month.JANUARY, 6);
-    }
-
-    private static String getUltimaFecha(Month month, int dayOfMonth) {
-        LocalDate ahora = LocalDate.now(Clock.systemDefaultZone());
-        int year = ahora.getYear();
-        LocalDate fechaSorteo = LocalDate.of(year, month, dayOfMonth);
-        if (ahora.isBefore(fechaSorteo)) {
-            fechaSorteo = LocalDate.of(year - 1, month, dayOfMonth);
-        }
-        return fechaSorteo.format(DATE_FORMAT);
+    private static LocalDate getFechaSorteo(Sorteo sorteo, LocalDate hoy) {
+        LocalDate fecha = sorteo == Sorteo.NINO
+                ? LocalDate.of(hoy.getYear(), Month.JANUARY, 6)
+                : LocalDate.of(hoy.getYear(), Month.DECEMBER, 22);
+        return hoy.isBefore(fecha) ? fecha.minusYears(1) : fecha;
     }
 
     private RequestInterceptor loteriasHeaders() {
@@ -187,7 +181,7 @@ public class Conexion {
     }
 
     private PremioDecimoCache getPremioCache(Sorteo sorteo) throws IOException {
-        String fecha = getFechaSorteo(sorteo);
+        String fecha = getFechaSorteo(sorteo, LocalDate.now(MADRID)).format(DATE_FORMAT);
         synchronized (premioCache) {
             PremioDecimoCache cached = premioCache.get(sorteo);
             if (cached != null && fecha.equals(cached.fechaConsulta)) {
@@ -220,7 +214,7 @@ public class Conexion {
     public ResumenNino getResumenNino() throws IOException {
         try {
             warmUpLoterias();
-            String fecha = getUltimoSeisEnero();
+            String fecha = getFechaSorteo(Sorteo.NINO, LocalDate.now(MADRID)).format(DATE_FORMAT);
             List<SorteoNavidadResponse> sorteos = resultadosApi.getResumenNavidad(fecha, fecha);
             SorteoNavidadResponse sorteo = getFirstOrNull(sorteos);
             if (sorteo == null) {
@@ -307,10 +301,6 @@ public class Conexion {
         return cache;
     }
 
-    private String getFechaSorteo(Sorteo sorteo) {
-        return sorteo == Sorteo.NINO ? getUltimoSeisEnero() : getUltimoVeintidosDiciembre();
-    }
-
     private String normalizeDecimo(String numero) {
         return SorteoResponseConverterUtils.normalizeDecimo(numero, true);
     }
@@ -319,15 +309,20 @@ public class Conexion {
      * Obtiene el resumen del sorteo de Navidad. Devuelve null si no hay datos o hay error de red.
      */
     public ResumenNavidad getResumenNavidad() throws IOException {
+        return getResumenNavidad(LocalDate.now(MADRID));
+    }
+
+    ResumenNavidad getResumenNavidad(LocalDate hoy) throws IOException {
         try {
             warmUpLoterias();
-            String fecha = getUltimoVeintidosDiciembre();
+            LocalDate fechaSorteo = getFechaSorteo(Sorteo.NAVIDAD, hoy);
+            String fecha = fechaSorteo.format(DATE_FORMAT);
             List<SorteoNavidadResponse> sorteos = resultadosApi.getResumenNavidad(fecha, fecha);
-            SorteoNavidadResponse sorteo = getFirstOrNull(sorteos);
-            if (sorteo == null) {
-                return null;
+            if (sorteos != null && sorteos.isEmpty() && fechaSorteo.equals(hoy)) {
+                return getResumenEnDirecto(hoy);
             }
-            return ResumenNavidadConverter.get(BASE_URL_SORTEOS, sorteo);
+            SorteoNavidadResponse sorteo = getFirstOrNull(sorteos);
+            return sorteo == null ? null : ResumenNavidadConverter.get(BASE_URL_SORTEOS, sorteo);
         } catch (FeignException e) {
             LOG.error("Error al obtener el resumen de Navidad", e);
             return null;
@@ -336,8 +331,31 @@ public class Conexion {
         }
     }
 
+    private ResumenNavidad getResumenEnDirecto(LocalDate hoy) throws IOException {
+        try (Response response = resultadosApi.getResultadosEnDirecto()) {
+            if (response.status() != 200 || response.body() == null) {
+                throw new IOException("Resultados en directo de SELAE: HTTP " + response.status());
+            }
+            JsonNode datos = OBJECT_MAPPER.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(response.body().asInputStream());
+            if (datos == null || !"N".equals(datos.path("tipoSorteo").asText())
+                    || !datos.path("fechaSorteo").asText().startsWith(hoy + "T")) {
+                return null;
+            }
+            SorteoNavidadResponse sorteo = OBJECT_MAPPER.treeToValue(datos, SorteoNavidadResponse.class);
+            ResumenNavidad resumen = ResumenNavidadConverter.get(BASE_URL_SORTEOS, sorteo);
+            resumen.setEstado(EstadoSorteo.EN_PROCESO);
+            resumen.setFechaActualizacion(LocalDateTime.now());
+            resumen.setUrlPDF(null);
+            return resumen;
+        }
+    }
+
     private interface LoteriaResultadosApi {
-        @RequestLine("GET /servicios/buscadorSorteos?fechaInicioInclusiva={fechaInicioInclusiva}"
+        @RequestLine("GET /servicios/resultados1")
+        Response getResultadosEnDirecto();
+
+        @RequestLine("GET " + BUSCADOR + "?fechaInicioInclusiva={fechaInicioInclusiva}"
                 + "&fechaFinInclusiva={fechaFinInclusiva}&game_id=LNAC&celebrados=true")
         List<SorteoNavidadResponse> getResumenNavidad(
                 @Param("fechaInicioInclusiva") String fechaInicioInclusiva,
@@ -364,7 +382,8 @@ public class Conexion {
     }
 
     private static class PrefixedJsonDecoder implements Decoder {
-        private static final ObjectMapper MAPPER = new ObjectMapper();
+        private static final String SIN_REGISTROS =
+                "No se ha encontrado ningún registro para los parámetros introducidos.";
 
         @Override
         public Object decode(Response response, Type type) throws IOException {
@@ -378,7 +397,16 @@ public class Conexion {
             }
             int prefixIndex = raw.indexOf('=');
             String json = prefixIndex >= 0 ? raw.substring(prefixIndex + 1) : raw;
-            return MAPPER.readValue(json, MAPPER.constructType(type));
+            // El buscador también representa una lista vacía con una cadena JSON.
+            if (response.status() == 200 && response.request().url().startsWith(BASE_URL_SORTEOS + BUSCADOR + "?")
+                    && json.stripLeading().startsWith("\"")) {
+                String mensaje = OBJECT_MAPPER.readerFor(String.class)
+                        .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(json);
+                if (SIN_REGISTROS.equals(mensaje)) {
+                    return List.of();
+                }
+            }
+            return OBJECT_MAPPER.readValue(json, OBJECT_MAPPER.constructType(type));
         }
     }
 

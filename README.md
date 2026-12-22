@@ -24,6 +24,11 @@ Conexion conexion = new Conexion(client);
 ResumenNavidad resumen = conexion.getResumenNavidad();
 ```
 
+El 22 de diciembre (hora de Madrid), si el buscador de SELAE aún no devuelve registros,
+`getResumenNavidad()` consulta los premios en directo. Solo acepta el sorteo de Navidad de ese día.
+El resumen provisional indica `EN_PROCESO`, puede contener premios pendientes y carece de PDF oficial.
+Los resultados publicados en el buscador tienen prioridad.
+
 Ejemplo con timeouts y retryer personalizados:
 
 ```java
@@ -123,14 +128,14 @@ Maven:
 <dependency>
   <groupId>io.github.jcprieto</groupId>
   <artifactId>loteria-navidad</artifactId>
-    <version>8.0.7</version>
+    <version>8.0.8</version>
 </dependency>
 ```
 
 Gradle:
 
 ```gradle
-implementation "io.github.jcprieto:loteria-navidad:8.0.7"
+implementation "io.github.jcprieto:loteria-navidad:8.0.8"
 ```
 
 ### Changelog ###
