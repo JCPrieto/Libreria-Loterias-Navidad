@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0.9
+
+- Automatizada la firma y publicación en Maven Central tras crear la release en GitHub.
+
 ## 8.0.8
 
 - Interpretado el mensaje de SELAE sin registros como una lista vacía en los resúmenes de Navidad y El Niño.

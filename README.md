@@ -128,14 +128,14 @@ Maven:
 <dependency>
   <groupId>io.github.jcprieto</groupId>
   <artifactId>loteria-navidad</artifactId>
-    <version>8.0.8</version>
+    <version>8.0.9</version>
 </dependency>
 ```
 
 Gradle:
 
 ```gradle
-implementation "io.github.jcprieto:loteria-navidad:8.0.8"
+implementation "io.github.jcprieto:loteria-navidad:8.0.9"
 ```
 
 ### Changelog ###
