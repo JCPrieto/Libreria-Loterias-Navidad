@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0.10
+
+- Actualizado OpenFeign a `13.20` en `feign-core`, `feign-jackson` y `feign-okhttp`.
+
 ## 8.0.9
 
 - Automatizada la firma y publicación en Maven Central tras crear la release en GitHub.
